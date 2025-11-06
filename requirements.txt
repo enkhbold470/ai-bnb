@@ -1,0 +1,12 @@
+Flask
+Flask-SQLAlchemy
+Flask-Migrate
+Flask-JWT-Extended
+Flask-CORS
+Werkzeug
+python-dotenv
+dedalus-labs
+psycopg2-binary
+pytest
+pytest-flask
+pytest-cov

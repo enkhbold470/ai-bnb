@@ -1,0 +1,250 @@
+{% extends "base.html" %}
+
+{% block title %}Home - AI-BnB{% endblock %}
+
+{% block content %}
+<div class="text-center py-16">
+    <h1 class="text-5xl font-bold text-gray-900 mb-4">
+        Find Your Perfect Stay
+    </h1>
+    <p class="text-xl text-gray-600 mb-8">
+        AI-powered travel recommendations for your next adventure
+    </p>
+    
+    <div class="max-w-4xl mx-auto">
+        <div class="bg-white rounded-lg shadow-lg p-8">
+            <div class="mb-6">
+                <div 
+                    id="searchEditor" 
+                    contenteditable="true"
+                    class="min-h-[200px] p-6 text-left text-lg text-gray-700 border-2 border-gray-200 rounded-lg focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
+                    placeholder="Tell us about your trip... e.g., 'I'm looking for a cozy apartment in San Francisco from November 11th to November 26th for 2 guests. I prefer something near downtown with parking.'"
+                    data-placeholder="Tell us about your trip... e.g., 'I'm looking for a cozy apartment in San Francisco from November 11th to November 26th for 2 guests. I prefer something near downtown with parking.'"
+                ></div>
+                <p class="text-sm text-gray-500 mt-2 text-left">
+                    💡 Try: "I want to stay in SF from 11/11/2025 to 11/26/2025 for 1 guest"
+                </p>
+            </div>
+            
+            <button 
+                id="searchButton"
+                onclick="performSearch()"
+                class="w-full bg-indigo-600 text-white px-6 py-4 rounded-lg hover:bg-indigo-700 font-medium text-lg transition-colors"
+            >
+                <span id="searchButtonText">Search Properties</span>
+                <span id="searchButtonLoading" class="hidden">
+                    <svg class="animate-spin h-5 w-5 inline-block ml-2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    </svg>
+                </span>
+            </button>
+        </div>
+    </div>
+    
+    <div class="mt-16">
+        <h2 class="text-3xl font-bold text-gray-900 mb-8">Why Choose AI-BnB?</h2>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-8 max-w-5xl mx-auto">
+            <div class="bg-white p-6 rounded-lg shadow">
+                <h3 class="text-xl font-semibold mb-2">AI-Powered Recommendations</h3>
+                <p class="text-gray-600">Get personalized property suggestions based on your preferences</p>
+            </div>
+            <div class="bg-white p-6 rounded-lg shadow">
+                <h3 class="text-xl font-semibold mb-2">Best Prices</h3>
+                <p class="text-gray-600">Compare prices across thousands of properties</p>
+            </div>
+            <div class="bg-white p-6 rounded-lg shadow">
+                <h3 class="text-xl font-semibold mb-2">Easy Booking</h3>
+                <p class="text-gray-600">Simple and secure booking process</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// Handle placeholder for contenteditable div
+const searchEditor = document.getElementById('searchEditor');
+const placeholder = searchEditor.getAttribute('data-placeholder');
+
+function updatePlaceholder() {
+    if (searchEditor.textContent.trim() === '') {
+        searchEditor.textContent = '';
+        searchEditor.classList.add('text-gray-400');
+    } else {
+        searchEditor.classList.remove('text-gray-400');
+    }
+}
+
+searchEditor.addEventListener('focus', function() {
+    if (this.textContent.trim() === '' || this.textContent === placeholder) {
+        this.textContent = '';
+        this.classList.remove('text-gray-400');
+    }
+});
+
+searchEditor.addEventListener('blur', function() {
+    if (this.textContent.trim() === '') {
+        this.textContent = placeholder;
+        this.classList.add('text-gray-400');
+    }
+});
+
+// Set initial placeholder
+if (searchEditor.textContent.trim() === '') {
+    searchEditor.textContent = placeholder;
+    searchEditor.classList.add('text-gray-400');
+}
+
+// Parse natural language and perform search
+function performSearch() {
+    const query = searchEditor.textContent.trim();
+    
+    if (!query || query === placeholder) {
+        alert('Please describe what you\'re looking for!');
+        return;
+    }
+    
+    // Show loading state
+    const button = document.getElementById('searchButton');
+    const buttonText = document.getElementById('searchButtonText');
+    const buttonLoading = document.getElementById('searchButtonLoading');
+    
+    button.disabled = true;
+    buttonText.textContent = 'Searching...';
+    buttonLoading.classList.remove('hidden');
+    
+    // Send to AI endpoint for parsing, then redirect to search
+    fetch('/ai-recommendations', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            query: query,
+            parse_only: true
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.status === 'success' && data.data) {
+            // Use server-parsed parameters
+            const params = data.data;
+            
+            // Build search URL
+            const searchUrl = new URL('/search', window.location.origin);
+            
+            // Add city if present
+            if (params.city) {
+                searchUrl.searchParams.append('city', params.city);
+            }
+            
+            // Add dates if present (format them properly)
+            if (params.check_in) {
+                searchUrl.searchParams.append('check_in', params.check_in);
+            }
+            if (params.check_out) {
+                searchUrl.searchParams.append('check_out', params.check_out);
+            }
+            
+            // Add guests if present
+            if (params.guests) {
+                searchUrl.searchParams.append('guests', params.guests);
+            }
+            
+            // Redirect to search results
+            window.location.href = searchUrl.toString();
+        } else {
+            // Fallback to client-side parsing if server fails
+            console.warn('Server parsing failed, using fallback');
+            const params = parseNaturalLanguage(query);
+            const searchUrl = new URL('/search', window.location.origin);
+            Object.keys(params).forEach(key => {
+                if (params[key]) {
+                    searchUrl.searchParams.append(key, params[key]);
+                }
+            });
+            window.location.href = searchUrl.toString();
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        // Fallback to simple search
+        const params = parseNaturalLanguage(query);
+        const searchUrl = new URL('/search', window.location.origin);
+        Object.keys(params).forEach(key => {
+            if (params[key]) {
+                searchUrl.searchParams.append(key, params[key]);
+            }
+        });
+        window.location.href = searchUrl.toString();
+    })
+    .finally(() => {
+        button.disabled = false;
+        buttonText.textContent = 'Search Properties';
+        buttonLoading.classList.add('hidden');
+    });
+}
+
+// Simple natural language parser
+function parseNaturalLanguage(text) {
+    const params = {};
+    const lowerText = text.toLowerCase();
+    
+    // Extract city/location
+    const cityMatch = text.match(/\b(in|at|near|around)\s+([A-Z][a-zA-Z\s]+?)(?:\s+from|\s+on|\s+for|$)/i);
+    if (cityMatch) {
+        params.city = cityMatch[2].trim();
+    } else {
+        // Try common city names
+        const cities = ['san francisco', 'sf', 'new york', 'nyc', 'los angeles', 'la', 'chicago', 'miami', 'seattle', 'boston', 'paris', 'london', 'tokyo'];
+        for (const city of cities) {
+            if (lowerText.includes(city)) {
+                params.city = city === 'sf' ? 'San Francisco' : city === 'nyc' ? 'New York' : city === 'la' ? 'Los Angeles' : city;
+                break;
+            }
+        }
+    }
+    
+    // Extract dates
+    const datePatterns = [
+        /(\d{1,2})\/(\d{1,2})\/(\d{4})/g,  // MM/DD/YYYY
+        /(\d{4})-(\d{1,2})-(\d{1,2})/g,     // YYYY-MM-DD
+        /(november|december|january|february|march|april|may|june|july|august|september|october)\s+(\d{1,2})(?:st|nd|rd|th)?/gi
+    ];
+    
+    const dates = [];
+    datePatterns.forEach(pattern => {
+        const matches = text.matchAll(pattern);
+        for (const match of matches) {
+            dates.push(match[0]);
+        }
+    });
+    
+    if (dates.length >= 2) {
+        params.check_in = dates[0];
+        params.check_out = dates[1];
+    } else if (dates.length === 1) {
+        params.check_in = dates[0];
+    }
+    
+    // Extract guests
+    const guestMatch = text.match(/\b(\d+)\s*(?:guest|guests|people|person|traveler|travelers)\b/i);
+    if (guestMatch) {
+        params.guests = guestMatch[1];
+    } else {
+        // Default to 1 if not specified
+        params.guests = 1;
+    }
+    
+    return params;
+}
+
+// Allow Enter+Shift for new line, Enter alone submits
+searchEditor.addEventListener('keydown', function(e) {
+    if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        performSearch();
+    }
+});
+</script>
+{% endblock %}
